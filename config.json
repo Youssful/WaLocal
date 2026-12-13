@@ -1,0 +1,90 @@
+{
+  "ownerNumber": "201000000000",
+  "defaultCountryCode": "20",
+  "whitelist": [
+    "201011111111",
+    "201122222222"
+  ],
+  "groupWhitelist": [],
+  "lmStudio": {
+    "baseUrl": "http://localhost:1234/v1",
+    "model": "qwen2.5-vl-7b-instruct",
+    "apiKey": "lm-studio",
+    "temperature": 0.7,
+    "maxTokens": 350,
+    "requestTimeoutMs": 90000,
+    "maxRetries": 3,
+    "retryBaseDelayMs": 1500
+  },
+  "antiBan": {
+    "minDelayMs": 2000,
+    "maxDelayMs": 6000,
+    "maxRepliesPerMinute": 6,
+    "maxMessageAgeSeconds": 45,
+    "debounceMs": 2800,
+    "maxReplyCharsPerMessage": 450,
+    "maxSplitMessages": 2
+  },
+  "memory": {
+    "contextMessages": 12,
+    "summarizeThreshold": 24,
+    "keepRecentAfterSummary": 8,
+    "maxSummaryWords": 120
+  },
+  "groups": {
+    "enabled": true,
+    "contextMessages": 20
+  },
+  "whisper": {
+    "enabled": true,
+    "model": "onnx-community/whisper-small",
+    "language": "arabic",
+    "preloadOnStart": false
+  },
+  "media": {
+    "maxImageDimension": 1024,
+    "imageQuality": 82,
+    "maxVideoSizeMB": 25,
+    "videoMaxFrames": 3,
+    "unsupportedMediaMode": "ignore",
+    "unsupportedMediaReply": "معلش مش بقدر افتح الملف ده دلوقتي، ابعتلي كلام أو صورة أو فيديو أو فويس نوت"
+  },
+  "commands": {
+    "prefix": "/",
+    "allowInAnyChat": true,
+    "sendHelpOnConnect": true
+  },
+  "agent": {
+    "allowReactions": true,
+    "allowSilent": true,
+    "allowAiSplit": true,
+    "maxAiSplitMessages": 4
+  },
+  "takeover": {
+    "pauseMinutes": 30
+  },
+  "persona": {
+    "displayName": "",
+    "description": "",
+    "topic": "",
+    "stayOnTopic": false,
+    "offTopicBehavior": "check_later",
+    "replyLength": "short",
+    "emojiUsage": "few",
+    "languageMode": "match"
+  },
+  "chats": {
+    "privateMode": "whitelist"
+  },
+  "gui": {
+    "enabled": true,
+    "port": 3030,
+    "openBrowserOnStart": true,
+    "password": ""
+  },
+  "logging": {
+    "level": "info",
+    "maxFileSizeMB": 5,
+    "maxFiles": 14
+  }
+}

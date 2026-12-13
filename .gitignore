@@ -1,0 +1,14 @@
+# Dependencies
+node_modules/
+package-lock.json
+
+# Runtime state, auth sessions, logs, and memory
+data/
+logs/
+*.log
+
+# Environment and OS files
+.env
+.env.*
+.DS_Store
+Thumbs.db

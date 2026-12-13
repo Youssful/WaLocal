@@ -1,0 +1,22 @@
+{
+  "name": "whatsapp-lmstudio-bot",
+  "version": "1.1.0",
+  "description": "Local WhatsApp auto-reply bot powered by Baileys, LM Studio (vision), local Whisper voice transcription, and a local Arabic web dashboard.",
+  "type": "module",
+  "main": "src/index.js",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "start": "node src/index.js"
+  },
+  "dependencies": {
+    "@huggingface/transformers": "^3.4.0",
+    "@whiskeysockets/baileys": "^6.7.16",
+    "ffmpeg-static": "^5.2.0",
+    "pino": "^9.6.0",
+    "qrcode": "^1.5.4",
+    "qrcode-terminal": "^0.12.0",
+    "sharp": "^0.33.5"
+  }
+}

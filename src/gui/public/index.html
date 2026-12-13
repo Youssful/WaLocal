@@ -1,0 +1,733 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>لوحة تحكم بوت واتساب المحلي</title>
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <!-- Login screen (shown only when gui.password is configured) -->
+  <div id="login-overlay" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="login-title">
+    <form id="login-form" class="modal-card login-card">
+      <div class="brand-mark">WA</div>
+      <h1 id="login-title">تسجيل الدخول للوحة التحكم</h1>
+      <p class="muted">اكتب كلمة السر اللي ضبطتها في الإعدادات عشان تفتح اللوحة.</p>
+      <div class="field">
+        <label for="login-password">كلمة السر</label>
+        <input id="login-password" type="password" autocomplete="current-password" required placeholder="••••••••" />
+      </div>
+      <p id="login-error" class="inline-error hidden" role="alert"></p>
+      <button type="submit" class="btn btn-primary btn-full">دخول</button>
+    </form>
+  </div>
+
+  <!-- Memory Viewer Modal -->
+  <div id="memory-modal" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="memory-modal-title">
+    <div class="modal-card modal-wide">
+      <div class="modal-head">
+        <div>
+          <h2 id="memory-modal-title">ذاكرة المحادثة</h2>
+          <p id="memory-modal-subtitle" class="muted"></p>
+        </div>
+        <button id="memory-close-btn" type="button" class="btn btn-ghost" aria-label="إغلاق">إغلاق</button>
+      </div>
+
+      <div class="memory-section">
+        <h3>الملخص التراكمي</h3>
+        <div id="memory-summary-box" class="summary-box"></div>
+      </div>
+
+      <div class="memory-section">
+        <h3>آخر الرسائل المحفوظة (<span id="memory-count">0</span>)</h3>
+        <div id="memory-messages-list" class="memory-list"></div>
+      </div>
+
+      <div class="modal-foot">
+        <div id="memory-clear-confirm" class="confirm-bar hidden">
+          <span>متأكد إنك عايز تمسح ذاكرة المحادثة دي بالكامل؟</span>
+          <div class="btn-row">
+            <button id="memory-clear-yes" type="button" class="btn btn-danger">أيوة، امسح الذاكرة</button>
+            <button id="memory-clear-no" type="button" class="btn btn-ghost">إلغاء</button>
+          </div>
+        </div>
+        <button id="memory-clear-btn" type="button" class="btn btn-danger-outline">مسح الذاكرة</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast feedback -->
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <div id="app-shell" class="app-shell">
+    <header class="topbar">
+      <div class="topbar-brand">
+        <div class="brand-mark">WA</div>
+        <div>
+          <h1 class="brand-title">بوت واتساب المحلي</h1>
+          <span class="brand-sub">تحكم كامل بدون إنترنت سحابي — LM Studio</span>
+        </div>
+      </div>
+
+      <div class="topbar-meta">
+        <span id="header-wa-badge" class="status-pill pill-neutral">واتساب: جاري التحميل...</span>
+        <span id="header-lm-badge" class="status-pill pill-neutral">LM Studio: ...</span>
+        <button id="header-logout-gui-btn" type="button" class="btn btn-ghost btn-sm hidden">قفل اللوحة</button>
+      </div>
+    </header>
+
+    <div class="layout">
+      <nav class="sidebar" aria-label="أقسام لوحة التحكم" role="tablist">
+        <button type="button" class="nav-tab active" role="tab" aria-selected="true" data-tab="status">
+          <span class="tab-dot"></span>
+          <span>الحالة والاتصال</span>
+        </button>
+        <button type="button" class="nav-tab" role="tab" aria-selected="false" data-tab="lmstudio">
+          <span class="tab-dot"></span>
+          <span>الاتصال بـ LM Studio</span>
+        </button>
+        <button type="button" class="nav-tab" role="tab" aria-selected="false" data-tab="persona">
+          <span class="tab-dot"></span>
+          <span>الشخصية والموضوع</span>
+        </button>
+        <button type="button" class="nav-tab" role="tab" aria-selected="false" data-tab="chats">
+          <span class="tab-dot"></span>
+          <span>الشاتات والجروبات</span>
+        </button>
+        <button type="button" class="nav-tab" role="tab" aria-selected="false" data-tab="feed">
+          <span class="tab-dot"></span>
+          <span>السجل المباشر</span>
+          <span id="feed-badge-count" class="count-tag">0</span>
+        </button>
+        <button type="button" class="nav-tab" role="tab" aria-selected="false" data-tab="advanced">
+          <span class="tab-dot"></span>
+          <span>إعدادات متقدمة</span>
+        </button>
+      </nav>
+
+      <main class="content">
+        <!-- ==================== TAB 1: STATUS ==================== -->
+        <section id="tab-status" class="tab-panel active" role="tabpanel">
+          <div class="panel-header">
+            <h2>الحالة والاتصال</h2>
+            <button id="refresh-status-btn" type="button" class="btn btn-ghost">تحديث الحالة</button>
+          </div>
+
+          <!-- Big Global Switch Card -->
+          <div class="card hero-switch-card">
+            <div class="hero-switch-info">
+              <h3>تشغيل / إيقاف البوت</h3>
+              <p id="global-switch-desc" class="muted">لما تقفله، البوت هيتجاهل كل الرسائل (نفس أمر /stop و /start).</p>
+            </div>
+            <label class="big-switch" for="global-bot-toggle">
+              <input id="global-bot-toggle" type="checkbox" checked />
+              <span class="big-switch-track">
+                <span class="big-switch-thumb"></span>
+              </span>
+              <span id="global-bot-toggle-label" class="big-switch-text">شغّال</span>
+            </label>
+          </div>
+
+          <!-- KPI Cards -->
+          <div class="stats-grid">
+            <div class="stat-card">
+              <span class="stat-label">حالة واتساب</span>
+              <strong id="stat-wa-state" class="stat-value">غير متصل</strong>
+              <span id="stat-wa-number" class="stat-sub">الرقم المربوط: لم يتم الربط بعد</span>
+            </div>
+            <div class="stat-card">
+              <span class="stat-label">LM Studio</span>
+              <strong id="stat-lm-state" class="stat-value">غير متصل</strong>
+              <span id="stat-lm-model" class="stat-sub">الموديل: —</span>
+            </div>
+            <div class="stat-card">
+              <span class="stat-label">مدة التشغيل</span>
+              <strong id="stat-uptime" class="stat-value">0s</strong>
+              <span class="stat-sub">شغّال محلياً على جهازك</span>
+            </div>
+            <div class="stat-card">
+              <span class="stat-label">طابور التوليد</span>
+              <strong id="stat-queue" class="stat-value">0</strong>
+              <span id="stat-takeovers" class="stat-sub">استلام يدوي نشط: 0</span>
+            </div>
+          </div>
+
+          <!-- QR Code Card (visible when waiting for scan) -->
+          <div id="qr-card" class="card qr-card hidden">
+            <div class="qr-info">
+              <h3>امسح كود QR من واتساب</h3>
+              <p class="muted">افتح واتساب على موبايلك ← الأجهزة المرتبطة (Linked Devices) ← ربط جهاز (Link a Device) وامسح الكود. الكود بيتحدث تلقائياً هنا كل ما يتجدد.</p>
+            </div>
+            <div class="qr-frame">
+              <img id="qr-image" alt="كود QR لربط واتساب" />
+            </div>
+          </div>
+
+          <!-- Account Management Card -->
+          <div class="card">
+            <div class="card-row">
+              <div>
+                <h3>إدارة حساب واتساب المربوط</h3>
+                <p class="muted">رقمك بيتعرف تلقائياً بعد الربط. لو الرسايل وقفت بعد إعادة التشغيل، جرّب إعادة الاتصال بدون QR الأول، ولو استمرت اعمل تسجيل خروج.</p>
+              </div>
+              <div class="btn-row">
+                <button id="wa-reconnect-btn" type="button" class="btn btn-secondary">إعادة اتصال (بدون QR)</button>
+                <button id="wa-logout-btn" type="button" class="btn btn-danger-outline">تسجيل خروج وربط رقم جديد</button>
+              </div>
+            </div>
+
+            <div id="wa-logout-confirm" class="confirm-bar hidden">
+              <span>متأكد؟ ده هيمسح الجلسة الحالية وهيطلب منك تمسح QR جديد من موبايلك.</span>
+              <div class="btn-row">
+                <button id="wa-logout-yes" type="button" class="btn btn-danger">أيوة، سجّل خروج</button>
+                <button id="wa-logout-no" type="button" class="btn btn-ghost">إلغاء</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== TAB 2: LM STUDIO ==================== -->
+        <section id="tab-lmstudio" class="tab-panel hidden" role="tabpanel">
+          <div class="panel-header">
+            <h2>الاتصال بـ LM Studio</h2>
+            <span class="muted">أي تعديل بيتحفظ ويشتغل فوراً بدون إعادة تشغيل</span>
+          </div>
+
+          <form id="lmstudio-form" class="card form-card">
+            <div class="form-grid">
+              <div class="field">
+                <label for="lm-host">عنوان الجهاز (Host / IP)</label>
+                <input id="lm-host" type="text" dir="ltr" placeholder="localhost" required />
+                <small class="help">سيبها localhost لو LM Studio على نفس الجهاز، أو اكتب IP الجهاز التاني.</small>
+              </div>
+              <div class="field">
+                <label for="lm-port">رقم البورت (Port)</label>
+                <input id="lm-port" type="number" dir="ltr" min="1" max="65535" placeholder="1234" required />
+                <small class="help">البورت الافتراضي في LM Studio هو 1234.</small>
+              </div>
+            </div>
+
+            <div class="url-preview">
+              <span>الرابط الناتج:</span>
+              <code id="lm-url-preview" dir="ltr">http://localhost:1234/v1</code>
+            </div>
+
+            <div class="field">
+              <label for="lm-apikey">مفتاح API (اختياري)</label>
+              <input id="lm-apikey" type="password" dir="ltr" placeholder="lm-studio (اختياري)" autocomplete="off" />
+              <small id="lm-apikey-hint" class="help">لو مفيش مفتاح محفوظ سيبه فاضي أو lm-studio. القيمة المحفوظة بتتخفي للأمان.</small>
+            </div>
+
+            <div class="test-bar">
+              <button id="lm-test-btn" type="button" class="btn btn-secondary">اختبار الاتصال وجلب الموديلات</button>
+              <div id="lm-test-result" class="test-result hidden" role="status"></div>
+            </div>
+
+            <hr class="divider" />
+
+            <div class="form-grid">
+              <div class="field">
+                <label for="lm-model-select">اختر الموديل من السيرفر</label>
+                <select id="lm-model-select" dir="ltr">
+                  <option value="">— اضغط اختبار الاتصال لتحميل الموديلات —</option>
+                </select>
+                <small class="help">القائمة بتتملأ تلقائياً من GET /models في LM Studio.</small>
+              </div>
+              <div class="field">
+                <label for="lm-model-manual">أو اكتب اسم الموديل يدوياً</label>
+                <input id="lm-model-manual" type="text" dir="ltr" placeholder="qwen2.5-vl-7b-instruct" required />
+                <small class="help">ده الموديل الفعلي اللي هيتبعت مع كل رسالة.</small>
+              </div>
+            </div>
+
+            <div class="form-grid three-col">
+              <div class="field">
+                <label for="lm-temperature">درجة الإبداع (Temperature)</label>
+                <input id="lm-temperature" type="number" dir="ltr" min="0" max="2" step="0.05" />
+                <small class="help">0.7 متوازن وطبيعي (من 0 إلى 2).</small>
+              </div>
+              <div class="field">
+                <label for="lm-maxtokens">أقصى طول للرد (Max Tokens)</label>
+                <input id="lm-maxtokens" type="number" dir="ltr" min="32" max="4096" step="10" />
+                <small class="help">350 مناسب للرسائل القصيرة.</small>
+              </div>
+              <div class="field">
+                <label for="lm-timeout">مهلة الانتظار (مللي ثانية)</label>
+                <input id="lm-timeout" type="number" dir="ltr" min="5000" max="300000" step="1000" />
+                <small class="help">90000 = 90 ثانية للأجهزة المتوسطة.</small>
+              </div>
+            </div>
+
+            <div class="form-actions">
+              <button type="submit" class="btn btn-primary">حفظ إعدادات LM Studio</button>
+            </div>
+          </form>
+        </section>
+
+        <!-- ==================== TAB 3: PERSONA & TOPIC ==================== -->
+        <section id="tab-persona" class="tab-panel hidden" role="tabpanel">
+          <div class="panel-header">
+            <h2>الشخصية والموضوع</h2>
+            <span class="muted">بتتجمع كلها في تعليمات الموديل وتشتغل فوراً</span>
+          </div>
+
+          <div class="info-banner">
+            <strong>قاعدة الصراحة الثابتة:</strong> لو حد سأل بجدية هل هو بيكلم ذكاء اصطناعي أو بوت، البوت دايماً هيرد بصراحة وبشكل مختصر. القاعدة دي مفعّلة دائماً ولا يمكن إغلاقها.
+          </div>
+
+          <div class="card">
+            <div class="card-row">
+              <div>
+                <h3>الشخصيات المحفوظة (<span id="personas-count">1</span>)</h3>
+                <p class="muted">اعمل عدد غير محدود من الشخصيات وبدّل بينها فوراً من هنا أو من شات واتساب (You) بأمر <code>/personas</code>.</p>
+              </div>
+              <button id="new-persona-btn" type="button" class="btn btn-primary btn-sm">+ شخصية جديدة</button>
+            </div>
+            <div id="personas-list" class="entity-list"></div>
+          </div>
+
+          <form id="persona-form" class="card form-card">
+            <div class="card-row">
+              <h3 id="persona-editor-title">تعديل الشخصية النشطة</h3>
+              <button id="cancel-new-persona-btn" type="button" class="btn btn-ghost btn-sm hidden">إلغاء</button>
+            </div>
+
+            <div class="field">
+              <label for="persona-profile-name">اسم ملف الشخصية (للتبديل السريع)</label>
+              <input id="persona-profile-name" type="text" placeholder="مثلاً: شخصية الشغل، شخصية الصحاب، خدمة العملاء..." required />
+            </div>
+
+            <div class="form-grid">
+              <div class="field">
+                <label for="persona-name">اسم البوت / اسمك الظاهر (اختياري)</label>
+                <input id="persona-name" type="text" placeholder="مثلاً: أحمد أو مساعد أحمد" />
+              </div>
+              <div class="field">
+                <label for="persona-language">اللغة واللهجة</label>
+                <select id="persona-language">
+                  <option value="match">نفس لغة ولهجة اللي باعت الرسالة</option>
+                  <option value="egyptian">مصري عامي دايماً</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-grid">
+              <div class="field">
+                <label for="persona-length">طول الردود</label>
+                <select id="persona-length">
+                  <option value="very_short">قصير جداً (كلمتين لسطر واحد)</option>
+                  <option value="short">قصير وطبيعي (جملة أو جملتين)</option>
+                  <option value="medium">متوسط ومفصّل شوية (2-4 جمل)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="persona-emoji">استخدام الإيموجي</label>
+                <select id="persona-emoji">
+                  <option value="none">بدون إيموجي خالص</option>
+                  <option value="few">قليل وعند اللزوم</option>
+                  <option value="many">كتير وبشكل ودود</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="persona-desc">وصف الشخصية</label>
+              <textarea id="persona-desc" rows="4" placeholder="اوصف شخصيتك أو طريقة تعاملك مع الناس... مثلاً: شخص ودود وعملي، برد بسرعة وباحترام، مش بحب الرغي الكتير."></textarea>
+            </div>
+
+            <div class="field">
+              <label for="persona-topic">الموضوع / السياق (شغلك، متجرك، دراستك...)</label>
+              <textarea id="persona-topic" rows="4" placeholder="مثلاً: شغلي في تصميم المواقع، أسعار الباقات، مواعيد التسليم... أو سيبها فاضية للشات العام."></textarea>
+            </div>
+
+            <div class="topic-controls">
+              <label class="toggle-row" for="persona-stay-on-topic">
+                <input id="persona-stay-on-topic" type="checkbox" />
+                <span>الالتزام بالموضوع فقط (Stay on topic)</span>
+              </label>
+
+              <div id="off-topic-behavior-wrap" class="field">
+                <label for="persona-offtopic">التصرف مع الرسائل خارج الموضوع</label>
+                <select id="persona-offtopic">
+                  <option value="check_later">يعتذر بلطف ويقول "هشوف الموضوع ده وأرجعلك"</option>
+                  <option value="brief">يرد باختصار شديد ولطف وخلاص</option>
+                  <option value="ignore">يتجاهل الرسالة بصمت بدون رد</option>
+                </select>
+              </div>
+            </div>
+
+            <hr class="divider" />
+
+            <div class="field">
+              <label for="persona-style-md">طريقة كلامي (style.md — بيتحدث تلقائياً)</label>
+              <textarea id="persona-style-md" rows="6" placeholder="اكتب ملاحظات عن أسلوبك في الكلام بالعامية المصرية..."></textarea>
+            </div>
+
+            <div class="form-actions">
+              <button id="persona-save-btn" type="submit" class="btn btn-primary">حفظ الشخصية والأسلوب</button>
+            </div>
+          </form>
+
+          <!-- Examples Builder Card -->
+          <div class="card">
+            <div class="card-row">
+              <div>
+                <h3>أمثلة محادثات (examples.md)</h3>
+                <p class="muted">أضف أمثلة بسيطة بتوري البوت إزاي يرد زيك بالظبط — بتتحفظ بصيغة User:/Me: تلقائياً.</p>
+              </div>
+              <button id="toggle-raw-examples-btn" type="button" class="btn btn-ghost btn-sm">تعديل النص الخام</button>
+            </div>
+
+            <div id="examples-visual-wrap">
+              <div id="examples-list" class="examples-list"></div>
+
+              <form id="add-example-form" class="add-example-form">
+                <div class="form-grid">
+                  <div class="field">
+                    <label for="ex-user-input">لو حد بعت:</label>
+                    <input id="ex-user-input" type="text" placeholder="مثلاً: فينك يا معلم؟" required />
+                  </div>
+                  <div class="field">
+                    <label for="ex-me-input">أنا برد:</label>
+                    <input id="ex-me-input" type="text" placeholder="مثلاً: موجود يا باشا، خير؟" required />
+                  </div>
+                </div>
+                <button type="submit" class="btn btn-secondary">إضافة مثال جديد</button>
+              </form>
+            </div>
+
+            <div id="examples-raw-wrap" class="hidden">
+              <div class="field">
+                <label for="persona-examples-raw">محتوى examples.md الخام</label>
+                <textarea id="persona-examples-raw" rows="8"></textarea>
+              </div>
+              <button id="save-raw-examples-btn" type="button" class="btn btn-primary">حفظ examples.md</button>
+            </div>
+          </div>
+
+          <!-- Persona Test Box -->
+          <div class="card test-box-card">
+            <h3>صندوق التجربة (بدون إرسال على واتساب)</h3>
+            <p class="muted">جرّب تكتب رسالة كأنها جاية من عميل أو صديق وشوف البوت هيرد إزاي دلوقتي حسب شخصيتك وموضوعك.</p>
+            <form id="persona-test-form">
+              <div class="form-grid">
+                <div class="field">
+                  <label for="test-sample-msg">رسالة تجريبية</label>
+                  <input id="test-sample-msg" type="text" placeholder="مثلاً: ازيك يا باشا، عامل ايه؟" required />
+                </div>
+                <div class="field">
+                  <label for="test-contact-note">ملاحظة عن الشخص (اختياري)</label>
+                  <input id="test-contact-note" type="text" placeholder="مثلاً: مديري في الشغل — خليك رسمي" />
+                </div>
+              </div>
+              <button id="persona-test-btn" type="submit" class="btn btn-primary">اختبر الرد دلوقتي</button>
+            </form>
+            <div id="persona-test-output" class="test-reply-box hidden"></div>
+          </div>
+        </section>
+
+        <!-- ==================== TAB 4: CHATS & GROUPS ==================== -->
+        <section id="tab-chats" class="tab-panel hidden" role="tabpanel">
+          <div class="panel-header">
+            <h2>الشاتات والجروبات</h2>
+          </div>
+
+          <div class="info-banner info-safe">
+            <strong>قاعدة أمان ثابتة:</strong> البوت عمره ما بيبدأ محادثة من نفسه ولا بيبعت رسائل غير مطلوبة — بيرد فقط على الرسائل اللي بتوصله حسب القواعد اللي تحت.
+          </div>
+
+          <!-- Global Private Mode & Manual Add -->
+          <div class="card">
+            <div class="form-grid">
+              <div class="field">
+                <label for="private-mode-select">وضع الشاتات الخاصة (الافتراضي)</label>
+                <select id="private-mode-select">
+                  <option value="whitelist">القائمة المسموحة فقط (الآمن والافتراضي)</option>
+                  <option value="everyone">الرد على الكل (إلا الأرقام المعطّلة)</option>
+                  <option value="off">إيقاف الرد على كل الشاتات الخاصة</option>
+                </select>
+                <small class="help">بيتطبق فوراً على كل الرسائل الخاصة الجديدة.</small>
+              </div>
+
+              <form id="add-contact-form" class="add-contact-inline">
+                <div class="field">
+                  <label for="new-contact-phone">إضافة رقم أو @username للقائمة المسموحة</label>
+                  <div class="inline-input-row">
+                    <input id="new-contact-phone" type="text" dir="ltr" placeholder="01012345678 / @username" required />
+                    <input id="new-contact-name" type="text" placeholder="الاسم (اختياري)" />
+                    <button type="submit" class="btn btn-primary">إضافة</button>
+                  </div>
+                </div>
+              </form>
+            </div>
+          </div>
+
+          <!-- Private Contacts Table -->
+          <div class="card">
+            <div class="card-row">
+              <div>
+                <h3>جهات الاتصال الخاصة (<span id="contacts-count">0</span>)</h3>
+                <p class="muted">أي شخص بيبعتلك أو تضيفه بيظهر هنا مع تحكم كامل في التشغيل والإيقاف والملاحظة والذاكرة.</p>
+              </div>
+              <button id="refresh-chats-btn" type="button" class="btn btn-ghost btn-sm">تحديث</button>
+            </div>
+            <div id="contacts-list" class="entity-list"></div>
+          </div>
+
+          <!-- Groups Table -->
+          <div class="card">
+            <div class="card-row">
+              <div>
+                <h3>الجروبات (<span id="groups-count">0</span>)</h3>
+                <p class="muted">كل الجروبات بتكون <strong>معطّلة افتراضياً</strong> لحد ما تفعّلها بنفسك.</p>
+              </div>
+              <button id="refresh-groups-btn" type="button" class="btn btn-secondary btn-sm">تحديث الجروبات من واتساب</button>
+            </div>
+            <div id="groups-list" class="entity-list"></div>
+          </div>
+        </section>
+
+        <!-- ==================== TAB 5: LIVE FEED ==================== -->
+        <section id="tab-feed" class="tab-panel hidden" role="tabpanel">
+          <div class="panel-header">
+            <h2>السجل المباشر</h2>
+            <span class="muted">آخر 200 حدث مباشر مع سبب تجاهل أي رسالة</span>
+          </div>
+
+          <div class="card">
+            <div class="filter-bar" role="group" aria-label="فلترة السجل">
+              <button type="button" class="filter-btn active" data-filter="all">الكل</button>
+              <button type="button" class="filter-btn" data-filter="incoming">وارد</button>
+              <button type="button" class="filter-btn" data-filter="reply">ردود البوت</button>
+              <button type="button" class="filter-btn" data-filter="ignored">تم تجاهلها (مع السبب)</button>
+              <button type="button" class="filter-btn" data-filter="error">أخطاء وتنبيهات</button>
+            </div>
+
+            <div id="feed-list" class="feed-list"></div>
+          </div>
+        </section>
+
+        <!-- ==================== TAB 6: ADVANCED ==================== -->
+        <section id="tab-advanced" class="tab-panel hidden" role="tabpanel">
+          <div class="panel-header">
+            <h2>إعدادات متقدمة</h2>
+            <span class="muted">كل تعديل بيتحفظ ويشتغل فوراً — وتقدر ترجّع أي قسم للافتراضي</span>
+          </div>
+
+          <!-- Smart Agent & Self-Chat Commands -->
+          <form class="card form-card adv-section" data-section="agent">
+            <div class="card-row">
+              <h3>قدرات الوكيل الذكي وأوامر واتساب (Agent)</h3>
+              <button type="button" class="btn btn-ghost btn-sm reset-section-btn" data-reset="agent">إعادة للافتراضي</button>
+            </div>
+            <label class="toggle-row" for="adv-allowReactions">
+              <input id="adv-allowReactions" type="checkbox" />
+              <span>السماح بالـ React بأي إيموجي على الرسائل تلقائياً</span>
+            </label>
+            <label class="toggle-row" for="adv-allowSilent">
+              <input id="adv-allowSilent" type="checkbox" />
+              <span>السماح للذكاء الاصطناعي بالسكوت عند انتهاء الكلام (أو React فقط)</span>
+            </label>
+            <label class="toggle-row" for="adv-allowAiSplit">
+              <input id="adv-allowAiSplit" type="checkbox" />
+              <span>السماح بتقسيم الرد إلى رسالتين أو أكثر بشكل طبيعي</span>
+            </label>
+            <label class="toggle-row" for="adv-sendHelpOnConnect">
+              <input id="adv-sendHelpOnConnect" type="checkbox" />
+              <span>إرسال رسالة قائمة الأوامر تلقائياً في شاتك الخاص (You) عند الاتصال بواتساب</span>
+            </label>
+            <div class="form-grid">
+              <div class="field">
+                <label for="adv-maxAiSplitMessages">أقصى عدد رسائل عند التقسيم الذكي (1–6)</label>
+                <input id="adv-maxAiSplitMessages" type="number" dir="ltr" min="1" max="6" />
+                <small class="help">الافتراضي 4 رسائل متتالية بفاصل كتابة طبيعي.</small>
+              </div>
+            </div>
+            <div class="form-actions">
+              <button type="submit" class="btn btn-primary">حفظ إعدادات الوكيل الذكي</button>
+              <button id="send-help-selfchat-btn" type="button" class="btn btn-secondary">إرسال قائمة الأوامر لشات You الآن</button>
+            </div>
+          </form>
+
+          <!-- Anti-Ban -->
+          <form class="card form-card adv-section" data-section="antiBan">
+            <div class="card-row">
+              <h3>الحماية من الحظر (Anti-Ban)</h3>
+              <button type="button" class="btn btn-ghost btn-sm reset-section-btn" data-reset="antiBan">إعادة للافتراضي</button>
+            </div>
+            <div class="form-grid three-col">
+              <div class="field">
+                <label for="adv-minDelayMs">أقل تأخير قبل الرد (مللي ثانية)</label>
+                <input id="adv-minDelayMs" type="number" dir="ltr" min="500" max="30000" />
+                <small class="help">تأخير عشوائي يخلي الرد يبان طبيعي كأنك بتكتب.</small>
+              </div>
+              <div class="field">
+                <label for="adv-maxDelayMs">أقصى تأخير قبل الرد (مللي ثانية)</label>
+                <input id="adv-maxDelayMs" type="number" dir="ltr" min="500" max="60000" />
+                <small class="help">لازم يكون أكبر من أو يساوي أقل تأخير.</small>
+              </div>
+              <div class="field">
+                <label for="adv-maxRepliesPerMinute">أقصى عدد ردود في الدقيقة للشات</label>
+                <input id="adv-maxRepliesPerMinute" type="number" dir="ltr" min="1" max="60" />
+                <small class="help">بيحمي حسابك من الردود السريعة المتكررة.</small>
+              </div>
+              <div class="field">
+                <label for="adv-debounceMs">تجميع الرسائل المتتالية (مللي ثانية)</label>
+                <input id="adv-debounceMs" type="number" dir="ltr" min="0" max="15000" />
+                <small class="help">لو حد بعت 3 رسائل ورا بعض، البوت بيستنى ويجمعهم في رد واحد.</small>
+              </div>
+              <div class="field">
+                <label for="adv-maxMessageAgeSeconds">أقصى عمر للرسالة (ثانية)</label>
+                <input id="adv-maxMessageAgeSeconds" type="number" dir="ltr" min="5" max="600" />
+                <small class="help">الرسائل الأقدم من كده (أو اللي وصلت قبل التشغيل) بيتم تجاهلها.</small>
+              </div>
+            </div>
+            <div class="form-actions">
+              <button type="submit" class="btn btn-primary">حفظ إعدادات الحماية</button>
+            </div>
+          </form>
+
+          <!-- Takeover & Memory -->
+          <form class="card form-card adv-section" data-section="takeover">
+            <div class="card-row">
+              <h3>الاستلام اليدوي (Manual Takeover)</h3>
+              <button type="button" class="btn btn-ghost btn-sm reset-section-btn" data-reset="takeover">إعادة للافتراضي</button>
+            </div>
+            <div class="form-grid">
+              <div class="field">
+                <label for="adv-takeoverMinutes">مدة إيقاف البوت عند ردك اليدوي (دقيقة)</label>
+                <input id="adv-takeoverMinutes" type="number" dir="ltr" min="0" max="1440" />
+                <small class="help">لما ترد بنفسك من موبايلك في أي شات، البوت بيقف في الشات ده المدة دي (0 = تعطيل).</small>
+              </div>
+            </div>
+            <div class="form-actions">
+              <button type="submit" class="btn btn-primary">حفظ الاستلام اليدوي</button>
+            </div>
+          </form>
+
+          <form class="card form-card adv-section" data-section="memory">
+            <div class="card-row">
+              <h3>ذاكرة المحادثات (Memory)</h3>
+              <button type="button" class="btn btn-ghost btn-sm reset-section-btn" data-reset="memory">إعادة للافتراضي</button>
+            </div>
+            <div class="form-grid three-col">
+              <div class="field">
+                <label for="adv-contextMessages">عدد رسائل السياق</label>
+                <input id="adv-contextMessages" type="number" dir="ltr" min="2" max="50" />
+                <small class="help">عدد آخر الرسائل اللي بتتبعت للموديل في كل رد.</small>
+              </div>
+              <div class="field">
+                <label for="adv-summarizeThreshold">حد التلخيص التلقائي</label>
+                <input id="adv-summarizeThreshold" type="number" dir="ltr" min="6" max="100" />
+                <small class="help">بعد كام رسالة البوت يلخص القديم تلقائياً.</small>
+              </div>
+              <div class="field">
+                <label for="adv-keepRecentAfterSummary">الاحتفاظ بآخر رسائل بعد التلخيص</label>
+                <input id="adv-keepRecentAfterSummary" type="number" dir="ltr" min="2" max="30" />
+                <small class="help">عدد أحدث الرسائل اللي تفضل زي ما هي بعد التلخيص.</small>
+              </div>
+            </div>
+            <div class="form-actions">
+              <button type="submit" class="btn btn-primary">حفظ إعدادات الذاكرة</button>
+            </div>
+          </form>
+
+          <!-- Whisper Voice -->
+          <form class="card form-card adv-section" data-section="whisper">
+            <div class="card-row">
+              <h3>تحويل الفويس نوت لنص (Whisper المحلي)</h3>
+              <button type="button" class="btn btn-ghost btn-sm reset-section-btn" data-reset="whisper">إعادة للافتراضي</button>
+            </div>
+            <label class="toggle-row" for="adv-whisperEnabled">
+              <input id="adv-whisperEnabled" type="checkbox" />
+              <span>تفعيل تفريغ الفويس نوت محلياً</span>
+            </label>
+            <div class="form-grid">
+              <div class="field">
+                <label for="adv-whisperLanguage">لغة التفريغ</label>
+                <select id="adv-whisperLanguage">
+                  <option value="arabic">العربية (أفضل دقة للمصري)</option>
+                  <option value="">كشف تلقائي للغة</option>
+                  <option value="english">الإنجليزية</option>
+                </select>
+                <small class="help">تحديد العربية بيحسن دقة الفويس نوت المصري بشكل واضح.</small>
+              </div>
+              <div class="field">
+                <label for="adv-whisperModel">موديل Whisper</label>
+                <input id="adv-whisperModel" type="text" dir="ltr" />
+                <small class="help">الافتراضي onnx-community/whisper-small (بيتحمّل مرة واحدة محلياً).</small>
+              </div>
+            </div>
+            <div class="form-actions">
+              <button type="submit" class="btn btn-primary">حفظ إعدادات الفويس نوت</button>
+            </div>
+          </form>
+
+          <!-- Images & Media -->
+          <form class="card form-card adv-section" data-section="media">
+            <div class="card-row">
+              <h3>الصور والوسائط</h3>
+              <button type="button" class="btn btn-ghost btn-sm reset-section-btn" data-reset="media">إعادة للافتراضي</button>
+            </div>
+            <div class="form-grid">
+              <div class="field">
+                <label for="adv-maxImageDimension">أقصى مقاس للصورة (بكسل)</label>
+                <input id="adv-maxImageDimension" type="number" dir="ltr" min="256" max="2048" />
+                <small class="help">تصغير الصور قبل إرسالها لـ LM Studio عشان السرعة وتوفير الرام.</small>
+              </div>
+              <div class="field">
+                <label for="adv-unsupportedMediaMode">التعامل مع الستيكرز والفيديو والملفات</label>
+                <select id="adv-unsupportedMediaMode">
+                  <option value="ignore">تجاهل بصمت</option>
+                  <option value="reply">الرد برسالة جاهزة</option>
+                </select>
+              </div>
+            </div>
+            <div class="form-actions">
+              <button type="submit" class="btn btn-primary">حفظ إعدادات الصور</button>
+            </div>
+          </form>
+
+          <!-- GUI Security -->
+          <form class="card form-card adv-section" data-section="gui">
+            <div class="card-row">
+              <h3>أمان لوحة التحكم</h3>
+              <button type="button" class="btn btn-ghost btn-sm reset-section-btn" data-reset="gui">إعادة للافتراضي</button>
+            </div>
+            <div class="form-grid">
+              <div class="field">
+                <label for="adv-guiPassword">كلمة سر لوحة التحكم (اختياري)</label>
+                <input id="adv-guiPassword" type="password" placeholder="سيبها فاضية لإلغاء كلمة السر" autocomplete="new-password" />
+                <small id="adv-guiPassword-hint" class="help">لو حطيت كلمة سر، المتصفح هيطلبها قبل فتح اللوحة.</small>
+              </div>
+              <div class="field">
+                <label for="adv-guiPort">بورت لوحة التحكم (عند إعادة التشغيل)</label>
+                <input id="adv-guiPort" type="number" dir="ltr" min="1024" max="65535" />
+                <small class="help">الافتراضي 3030 — يعمل على 127.0.0.1 فقط.</small>
+              </div>
+            </div>
+            <label class="toggle-row" for="adv-openBrowser">
+              <input id="adv-openBrowser" type="checkbox" />
+              <span>فتح لوحة التحكم تلقائياً في المتصفح عند تشغيل البوت</span>
+            </label>
+            <div class="form-actions">
+              <button type="submit" class="btn btn-primary">حفظ إعدادات اللوحة</button>
+            </div>
+          </form>
+
+          <!-- In-page confirmation for Reset Section -->
+          <div id="reset-confirm-bar" class="confirm-bar sticky-confirm hidden">
+            <span id="reset-confirm-text">متأكد إنك عايز ترجّع القسم ده للقيم الافتراضية؟</span>
+            <div class="btn-row">
+              <button id="reset-confirm-yes" type="button" class="btn btn-danger">أيوة، رجّع للافتراضي</button>
+              <button id="reset-confirm-no" type="button" class="btn btn-ghost">إلغاء</button>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>
